@@ -1,0 +1,189 @@
+---
+title: "A7445"
+author: "Michell Ocejo"
+date: "2026-11-13"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Exercise 2
+
+This exercise uses the `trees` data set from the `datasets` package to model tree volume as a function of tree height and to create a customized scatter plot.
+
+
+
+```{r}
+library(tidyverse)
+library(broom)
+library(RColorBrewer)
+library(latex2exp)
+
+data("trees", package = "datasets")
+
+head(trees)
+```
+
+## a) Create a regression model
+
+The response variable is `Volume` and the explanatory variable is `Height`. The linear model is:
+
+```{r}
+tree_model <- lm(Volume ~ Height, data = trees)
+tree_model
+```
+
+## b) Display the model summary
+
+The `summary()` function displays the estimated intercept and slope, along with other information about the fitted model.
+
+```{r }
+summary(tree_model)
+```
+
+The y-intercept is the estimated value of Volume when Height is zero. The slope represents the estimated change in Volume for each one-unit increase in Height.
+
+## c) Create a scatter plot of Volume versus Height
+
+```{r}
+ggplot(trees, aes(x = Height, y = Volume)) +
+  geom_point(size = 3) +
+  labs(
+    x = "Height",
+    y = "Volume",
+    title = "Tree Volume versus Height"
+  )
+```
+
+## d) Color the scatter plot using Girth
+
+```{r}
+ggplot(trees, aes(x = Height, y = Volume, color = Girth)) +
+  geom_point(size = 3) +
+  labs(
+    x = "Height",
+    y = "Volume",
+    color = "Girth",
+    title = "Tree Volume versus Height, Colored by Girth"
+  )
+```
+
+## e) Modify the color scheme using an RColorBrewer palette
+
+Because `Girth` is a continuous variable, `scale_color_distiller()` is used with an RColorBrewer palette.
+
+```{r brewer-palette}
+ggplot(trees, aes(x = Height, y = Volume, color = Girth)) +
+  geom_point(size = 3) +
+  scale_color_distiller(palette = "YlGnBu", direction = 1) +
+  labs(
+    x = "Height",
+    y = "Volume",
+    color = "Girth",
+    title = "Tree Volume versus Height"
+  )
+```
+
+## f) Add a white rectangle for the text information
+
+The rectangle is placed in the upper-left area of the graph, using the coordinates specified in the exercise.
+
+```{r rectangle}
+ggplot(trees, aes(x = Height, y = Volume, color = Girth)) +
+  annotate(
+    "rect",
+    xmin = 65, xmax = 75,
+    ymin = 60, ymax = 74,
+    fill = "white",
+    color = "black"
+  ) +
+  geom_point(size = 3) +
+  scale_color_distiller(palette = "YlGnBu", direction = 1) +
+  labs(x = "Height", y = "Volume", color = "Girth")
+```
+
+## g) Extract and annotate the regression coefficients using broom
+
+The `broom::tidy()` function extracts the estimated coefficients from the model. These values are then used to construct the regression equation.
+
+```{r extract-coefficients}
+model_coefficients <- broom::tidy(tree_model)
+
+intercept <- model_coefficients$estimate[
+  model_coefficients$term == "(Intercept)"
+]
+
+slope <- model_coefficients$estimate[
+  model_coefficients$term == "Height"
+]
+
+intercept
+slope
+
+equation_label <- latex2exp::TeX(
+  sprintf("$\\hat{y}_i = %.2f + %.2f x_i$", intercept, slope)
+)
+```
+
+## h) Extract and annotate the coefficient of determination
+
+The `broom::glance()` function provides model-level statistics. The `r.squared` value is the coefficient of determination.
+
+```{r}
+model_statistics <- broom::glance(tree_model)
+r_squared <- model_statistics$r.squared
+
+r_squared
+
+r_squared_label <- latex2exp::TeX(
+  sprintf("$R^2 = %.3f$", r_squared)
+)
+```
+
+## i–k) Final graph: regression line, axis labels, and descriptive title
+
+The final graph combines the previous steps. It uses the `YlGnBu` RColorBrewer palette for `Girth`, a white rectangle for the model information, LaTeX annotations for the regression equation and \(R^2\), and a red linear regression line.
+
+```{r  fig.width=8, fig.height=6}
+ggplot(trees, aes(x = Height, y = Volume, color = Girth)) +
+  annotate(
+    "rect",
+    xmin = 65, xmax = 75,
+    ymin = 60, ymax = 74,
+    fill = "white",
+    color = "black"
+  ) +
+  geom_point(size = 3) +
+  scale_color_distiller(palette = "YlGnBu", direction = 1) +
+  geom_smooth(
+    method = "lm",
+    formula = y ~ x,
+    se = FALSE,
+    color = "red",
+    linewidth = 1
+  ) +
+  annotate(
+    "text",
+    x = 70, y = 70.5,
+    label = equation_label,
+    color = "black",
+    size = 3.8
+  ) +
+  annotate(
+    "text",
+    x = 70, y = 65.5,
+    label = r_squared_label,
+    color = "black",
+    size = 3.8
+  ) +
+  labs(
+    x = "Tree Height (feet)",
+    y = "Tree Volume (cubic feet)",
+    color = "Tree Girth (inches)",
+    title = "Relationship Between Tree Height and Volume"
+  )
+```
+
+The final graph shows the positive relationship between tree height and volume. The points are colored according to girth, the red line represents the fitted linear regression, and the white annotation box displays the estimated regression equation and the model's \(R^2\).

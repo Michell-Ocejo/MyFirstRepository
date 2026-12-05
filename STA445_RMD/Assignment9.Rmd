@@ -1,0 +1,111 @@
+---
+title: "Assignment9"
+author: "Michell Ocejo"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+
+```
+
+
+
+```{r}
+library(tidyverse)
+library(readxl)
+library(dplyr)
+```
+
+## Exercises  {#Exercises_DataImport}
+
+### Exercise 1 {-}
+
+Download from GitHub the data file by clicking on this link:  [Example_5.xls](https://github.com/BuscagliaR/STA_444_v2/raw/refs/heads/main/data-raw/Example_5.xls). Open it in Excel and figure out which sheet of data we should import into R. At the same time figure out how many initial rows need to be skipped. Import the data set into a data frame and show the structure of the imported data using the `str()` command. Make sure that your data has $n=31$ observations and the three columns are appropriately named. If you make any modifications to the data file, comment on those modifications.
+
+```{r}
+
+
+trees <- read_excel("data-raw/Example_5.xls",
+                    sheet = "RawData",
+                    skip = 4)
+
+trees <- trees[, 1:3]
+
+str(trees)
+
+
+```
+
+
+The data is in the RawData sheet and the first four rows contain a text description of the data set,
+so I skipped them with skip = 4. I did not modify the Excel file itself. 
+However cell E7 contains a few blank spaces which made R import extra empty columns,
+so I kept only the first three columns (Girth, Height, and Volume) using trees[, 1:3].
+The final data frame has 31 observations and 3 columns.
+
+
+### Exercise 2 {-}
+
+Download from GitHub the data file by clicking on this link: [Example_3.xls](https://github.com/BuscagliaR/STA_444_v2/raw/refs/heads/main/data-raw/Example_3.xls). Import the data set into a data frame and show the structure of the imported data using the `tail()` command which shows the last few rows of a data table. Make sure the Tesla values are `NA` where appropriate and that both `-9999` and `NA` are imported as NA values. If you make any modifications to the data file, comment on those modifications.
+
+```{r}
+cars <- read_excel("data-raw/Example_3.xls",
+                   sheet = "data",
+                   range = "A1:L34",
+                   na = c("NA", "-9999"))
+
+tail(cars)
+
+
+```
+
+
+The data is in the data sheet. The MetaData sheet says the author used NA for values that do not apply to an electric car and -9999 for values he could not find. I used the na argument so R reads both NA and -9999 as missing values. Now the Tesla row shows NA in the right places.
+
+I did not change the Excel file. But some empty looking cells have blank spaces so R first imported 82 columns and a lot of empty rows. I used range A1:L34 to read only the real data. The final data has 33 cars and 12 columns.
+
+### Exercise 3 {-}
+
+Download all of the files from GitHub `data-raw/InsectSurveys` directory which have been linked [here.](https://github.com/BuscagliaR/STA_444_v2/tree/main/data-raw/InsectSurveys) Each month's file contains a sheet with information about each of the sites that was surveyed. The second sheet contains information about the number of each species that was observed at each site. Import the data for each month and create a single `site` data frame with information from each month. Do the same for the `observations`. Document any modifications you make to the data files. Comment on the importance of consistency of your data input sheets.
+
+
+```{r}
+months <- c("May", "June", "July", "August", "September", "October")
+site <- NULL
+observations <- NULL
+
+for (m in months) {
+  f <- paste0("data-raw/InsectSurveys/", m, ".xlsx")
+  sheets <- excel_sheets(f)
+  site_sheet <- sheets[tolower(sheets) == "sites"]
+  obs_sheet <- sheets[tolower(sheets) == "observations"]
+
+  s <- read_excel(f, sheet = site_sheet)
+  names(s) <- tolower(gsub(" ", "", names(s)))
+  s <- s %>% filter(!is.na(sitename))
+  s <- s %>% select(Site = sitename, PondArea = pondarea,
+                    WaterDepth = waterdepth, pH = ph,
+                    Date = date, Observer = observer)
+  s$Date <- as.character(s$Date)
+
+  o <- read_excel(f, sheet = obs_sheet)
+  names(o) <- tolower(names(o))
+  o <- o %>% fill(site) %>%
+    select(Site = site, Species = species, Count = count)
+
+  s$Month <- m
+  o$Month <- m
+  site <- bind_rows(site, s)
+  observations <- bind_rows(observations, o)
+}
+
+dim(site)
+dim(observations)
+
+```
+
+
+For Exercise 3 I did not modify the Excel files. I opened each file in Excel to check the sheet names, column names and the layout of the data, and then I cleaned everything in R with some AI help because I did not want to edit six files by hand. The code standardizes the sheet names some months used lowercase, fixes the column names and the swapped column order in July, fills the site names down in the observations sheets, and binds all six months into one site data frame and one observations data frame. This shows why consistency in data input sheets matters if every month used the same sheet names, column names, and column order, combining the files would be automatic. Inconsistent sheets force extra manual fixes and can even mix up the data for example putting the pH values into the Water Depth column.

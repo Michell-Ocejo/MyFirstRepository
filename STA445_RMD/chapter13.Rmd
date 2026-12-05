@@ -1,0 +1,437 @@
+---
+title: "Chapter13"
+author: "Michell Ocejo"
+date: "2026-11-16"
+output: pdf_document
+---
+
+```{r}
+library(tidyverse)   
+library(lubridate)   
+library(readxl)       
+library(nycflights13)
+
+```
+
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Exercises  {#Exercises_DataReshaping}
+
+Many of the exercises below build and solidify our data wrangling skills that rely on the use of operations taught in Chapter 4 and Chapter 7. This is a great time to review those chapters if you have not been using the syntax frequently. The exercises below have been written in a way that YOU must do all the data wrangling yourself - the time for providing lots of code to help you over the hump is over - your data science wrangling skills start now!
+    
+### Exercise 1 {-}
+
+A common task is to take a set of data that has multiple categorical variables and create a table of the number of cases for each combination. An introductory statistics textbook contains a data set summarizing student surveys from several sections of an intro class. The two variables of interest are `Gender` and `Year` which are the students gender and year in college. *Note: you will need to refer to Chapter 4 and Chapter 7 for some of the operations needed below - this is a great time to review chapter 4!*
+
+**a)** Download the data set using the following:
+
+```{r}
+Survey <- read.csv('https://www.lock5stat.com/datasets2e/StudentSurvey.csv', na.strings=c('',' ')) 
+```
+
+**b)** Select the specific columns of interest **Year** and **Gender**
+```{r}
+Survey_sub <- Survey %>% 
+  select(Year, Gender)
+head(Survey_sub)
+
+```
+
+
+**c)** Convert the **Year** column to factors and properly order the factors based on common US progression (FirstYear - Sophomore - Junior - Senior)
+
+```{r}
+Survey_sub <- Survey_sub %>% 
+  mutate(Year = factor(Year, 
+                       levels = c('FirstYear', 'Sophomore', 'Junior', 'Senior')))
+levels(Survey_sub$Year)
+```
+
+**d)** Convert the **Gender** column to factors and rename them Male/Female.
+
+```{r}
+Survey_sub <- Survey_sub %>% 
+  mutate(Gender = factor(Gender),
+         Gender = fct_recode(Gender, 
+                             'Female' = 'F', 
+                             'Male'   = 'M'))
+levels(Survey_sub$Gender)
+```
+
+**e)** Produce a data set with eight rows and three columns that contains the number of responses for each gender:year combination. *You might want to look at the following functions: `dplyr::count` and `dplyr::drop_na`.*
+
+```{r}
+Survey_counts <- Survey_sub %>% 
+  drop_na() %>% 
+  count(Gender, Year)
+Survey_counts
+
+```
+
+**f)** Pivot the table in part (e) to produce a table of the number of responses in the following form:
+        
+|   Gender    |  First Year  |  Sophomore  |  Junior   |  Senior   |
+|:-----------:|:------------:|:----------:|:---------:|:---------:|
+|  **Female** |              |            |           |           |  
+|  **Male**   |              |            |           |           | 
+    
+```{r}
+Survey_wide <- Survey_counts %>% 
+  pivot_wider(names_from = Year, 
+              values_from = n) %>% 
+  rename('First Year' = FirstYear)
+Survey_wide
+```
+    
+
+### Exercise 2 {-}
+
+From this book's GitHub there is a .csv file of the daily maximum temperature in Flagstaff at the Pulliam Airport. The link is: [https://raw.githubusercontent.com/BuscagliaR/STA_444_v2/master/data-raw/FlagMaxTemp.csv](https://raw.githubusercontent.com/BuscagliaR/STA_444_v2/master/data-raw/FlagMaxTemp.csv)
+```{r}
+FlagMaxTemp <- read.csv('data-raw/Pulliam_Airport_Weather_Station.csv')
+
+FlagMaxTemp <- FlagMaxTemp %>%
+  mutate(Date = ymd(DATE),
+         Year = year(Date),
+         Month = month(Date))
+```
+
+
+
+**a)** Create a line graph that gives the daily maximum temperature for 2005. *Make sure the x-axis is a date and covers the whole year.*
+
+
+```{r}
+Flag_2005 <- FlagMaxTemp %>%
+  filter(Year == 2005)
+
+ggplot(Flag_2005, aes(x = Date, y = TMAX)) +
+  geom_line() +
+  labs(title = 'Daily Maximum Temperature in Flagstaff, 2005',
+       x = 'Date', y = 'Maximum Temperature (F)')
+
+```
+
+
+**b)** Create a line graph that gives the monthly average maximum temperature for 2013 - 2015. *Again the x-axis should be the date and span 3 years.*
+
+```{r}
+Flag_monthly <- FlagMaxTemp %>%
+  filter(Year >= 2013, Year <= 2015) %>%
+  group_by(Year, Month) %>%
+  summarise(MonthlyAvg = mean(TMAX, na.rm = TRUE), .groups = 'drop') %>%
+  mutate(Date = ymd(paste(Year, Month, '01', sep = '-')))
+
+ggplot(Flag_monthly, aes(x = Date, y = MonthlyAvg)) +
+  geom_line() +
+  labs(title = 'Monthly Average Maximum Temperature in Flagstaff, 2013-2015',
+       x = 'Date', y = 'Average Maximum Temperature (F)')
+
+```
+
+
+### Exercise 3 {-} 
+
+For this problem we will consider two simple data sets.
+
+```{r}
+A <- tribble(
+  ~Name, ~Car,
+  'Alice', 'Ford F150',
+  'Bob',   'Tesla Model III',
+  'Charlie', 'VW Bug')
+
+B <- tribble(
+  ~First.Name, ~Pet,
+  'Bob',  'Cat',
+  'Charlie', 'Dog',
+  'Alice', 'Rabbit')
+```
+
+**a)** Combine the data frames together to generate a data set with three rows and three columns using `join` commands. 
+```{r}
+AB_joined <- inner_join(A, B, by = c('Name' = 'First.Name'))
+AB_joined
+
+```
+
+
+**b)** It turns out that Alice also has a pet guinea pig. Add another row to the `B` data set. Do this using either the base function `rbind`, or either of the `dplyr` functions `add_row` or `bind_rows`.
+```{r}
+B <- B %>% 
+  add_row(First.Name = 'Alice', Pet = 'Guinea Pig')
+B
+```
+
+
+**c)** Combine again the `A` and `B` data sets together to generate a data set with four rows and three columns using `join` commands.
+
+```{r}
+AB_joined_4 <- left_join(A, B, by = c('Name' = 'First.Name'))
+AB_joined_4
+
+```
+
+*Note: You may want to also try using `cbind` to address questions (a) and (c). Leave this as a challenge question and focus on the easier to use `join` functions introduced in this chapter.*
+
+### Exercise 4 {-} 
+
+The package `nycflights13` contains information about all the flights that arrived in or left from New York City in 2013. This package contains five data tables, but there are three data tables we will work with. The data table `flights` gives information about a particular flight, `airports` gives information about a particular airport, and `airlines` gives information about each airline. Create a table of all the flights on February 14th by Virgin America that has columns for the carrier, destination, departure time, and flight duration. Join this table with the airports information for the destination. Notice that because the column for the destination airport code doesn't match up between `flights` and `airports`, you'll have to use the `by=c("TableA.Col"="TableB.Col")` argument where you insert the correct names for `TableA.Col` and `TableB.Col`.
+
+```{r}
+airlines %>% 
+  filter(name == 'Virgin America')
+
+```
+
+```{r}
+VA_flights <- flights %>% 
+  filter(month == 2, day == 14, carrier == 'VX') %>% 
+  select(carrier, dest, dep_time, air_time) %>% 
+  left_join(airports, by = c('dest' = 'faa'))
+
+head(VA_flights)
+```
+   
+    
+### Exercise 5 {-}
+
+Data table joins are extremely common because effective database design almost always involves having multiple tables for different types of objects. To illustrate both table joins and the usefulness of multiple tables we will develop a set of data frames that will represent a credit card company's customer data base. We will have tables for Customers, Retailers, Cards, and Transactions.  Below is code that will create and populate these tables.
+
+```{r}
+Customers <- tribble(
+  ~PersonID, ~Name, ~Street, ~City, ~State,
+  1, 'Derek Sonderegger',  '231 River Run', 'Flagstaff', 'AZ',
+  2, 'Aubrey Sonderegger', '231 River Run', 'Flagstaff', 'AZ',
+  3, 'Robert Buscaglia', '754 Forest Heights', 'Flagstaff', 'AZ',
+  4, 'Roy St Laurent', '845 Elk View', 'Flagstaff', 'AZ')
+
+Retailers <- tribble(
+  ~RetailID, ~Name, ~Street, ~City, ~State,
+  1, 'Kickstand Kafe', '719 N Humphreys St', 'Flagstaff', 'AZ',
+  2, 'MartAnnes', '112 E Route 66', 'Flagstaff', 'AZ',
+  3, 'REI', '323 S Windsor Ln', 'Flagstaff', 'AZ' )
+
+Cards <- tribble(
+  ~CardID, ~PersonID, ~Issue_DateTime, ~Exp_DateTime,
+  '9876768717278723',  1,  '2019-9-20 0:00:00', '2022-9-20 0:00:00',
+  '5628927579821287',  2,  '2019-9-20 0:00:00', '2022-9-20 0:00:00',
+  '7295825498122734',  3,  '2019-9-28 0:00:00', '2022-9-28 0:00:00',
+  '8723768965231926',  4,  '2019-9-30 0:00:00', '2022-9-30 0:00:00' ) 
+
+Transactions <- tribble(
+  ~CardID, ~RetailID, ~DateTime, ~Amount,
+  '9876768717278723', 1, '2019-10-1 8:31:23',    5.68,
+  '7295825498122734', 2, '2019-10-1 12:45:45',  25.67,
+  '9876768717278723', 1, '2019-10-2 8:26:31',    5.68,
+  '9876768717278723', 1, '2019-10-2 8:30:09',    9.23,
+  '5628927579821287', 3, '2019-10-5 18:58:57',  68.54,
+  '7295825498122734', 2, '2019-10-5 12:39:26',  31.84,
+  '8723768965231926', 2, '2019-10-10 19:02:20', 42.83) 
+
+Cards <- Cards %>% 
+  mutate( Issue_DateTime = lubridate::ymd_hms(Issue_DateTime),
+          Exp_DateTime   = lubridate::ymd_hms(Exp_DateTime) )
+Transactions <- Transactions %>% 
+  mutate( DateTime = lubridate::ymd_hms(DateTime))
+```
+
+**a)** Create a table that gives the credit card statement for Derek. It should give all the transactions, the amounts, and the store name. Write your code as if the only initial information you have is the customer's name. *Hint: Do a bunch of table joins, and then filter for the desired customer name. To be efficient, do the filtering first and then do the table joins.*
+```{r}
+Derek_Statement <- Customers %>% 
+  filter(Name == 'Derek Sonderegger') %>% 
+  left_join(Cards, by = 'PersonID') %>% 
+  left_join(Transactions, by = 'CardID') %>% 
+  left_join(Retailers, by = 'RetailID') %>% 
+  select(DateTime, Amount, RetailName = Name.y)
+
+Derek_Statement
+
+```
+
+
+**b)** Aubrey has lost her credit card on Oct 15, 2019. Close her credit card at 4:28:21 PM and issue her a new credit card in the `Cards` table. *Hint: Using the Aubrey's name, get necessary CardID and PersonID and save those as `cardID` and `personID`. Then update the `Cards` table row that corresponds to the `cardID` so that the expiration date is set to the time that the card is closed. Then insert a new row with the `personID` for Aubrey and a new `CardID` number that you make up.*
+```{r}
+aubrey_info <- Customers %>% filter(Name == 'Aubrey Sonderegger')
+personID <- aubrey_info$PersonID
+
+cardID <- Cards %>% 
+  filter(PersonID == personID) %>% 
+  pull(CardID)
+
+close_time <- ymd_hms('2019-10-15 16:28:21')
+Cards <- Cards %>% 
+  mutate(Exp_DateTime = if_else(CardID == cardID, close_time, Exp_DateTime))
+
+new_cardID <- '1111222233334444'
+Cards <- Cards %>% 
+  add_row(CardID = new_cardID, 
+          PersonID = personID, 
+          Issue_DateTime = close_time, 
+          Exp_DateTime = ymd_hms('2022-10-15 0:00:00'))
+
+Cards
+
+```
+
+**c)** Aubrey is using her new card at Kickstand Kafe on Oct 16, 2019 at 2:30:21 PM for coffee with a charge of $4.98. Generate a new transaction for this action. *Hint: create temporary variables `card`,`retailid`,`datetime`, and `amount` that contain the information for this transaction and then write your code to use those. This way in the next question you can just use the same code but modify the temporary variables. Alternatively, you could write a function that takes in these four values and manipulates the tables in the GLOBAL environment using the `<<-` command to assign a result to a variable defined in the global environment. The reason this is OK is that in a real situation, these data would be stored in a database and we would expect the function to update that database.*
+
+```{r}
+card <- new_cardID
+retailid <- Retailers %>% filter(Name == 'Kickstand Kafe') %>% pull(RetailID)
+datetime <- ymd_hms('2019-10-16 14:30:21')
+amount <- 4.98
+
+Transactions <- Transactions %>% 
+  add_row(CardID = card, RetailID = retailid, DateTime = datetime, Amount = amount)
+
+tail(Transactions)
+
+```
+
+**d)** On Oct 17, 2019, some nefarious person is trying to use her OLD credit card at REI. Make sure your code in part (c) first checks to see if the credit card is active before creating a new transaction. Using the same code, verify that the nefarious transaction at REI is denied. *Hint: your check ought to look something like this:*
+
+```{r, eval=FALSE}
+card <- '5628927579821287' 
+retailid <- Retailers %>% filter(Name == 'REI') %>% pull(RetailID)
+datetime <- ymd_hms('2019-10-17 14:30:21')
+amount <- 120.50
+Valid_Cards <- Cards %>% 
+  filter(CardID == card, Issue_DateTime <= datetime, datetime <= Exp_DateTime)
+
+if(nrow(Valid_Cards) == 1){
+  Transactions <- Transactions %>% 
+    add_row(CardID = card, RetailID = retailid, DateTime = datetime, Amount = amount)
+  print('Transaction Approved')
+} else {
+  print('Card Denied')
+}
+
+```
+
+**e)** Generate a table that gives the credit card statement for Aubrey. It should give all the transactions, amounts, and retailer name for both credit cards she had during this period.
+
+```{r}
+Aubrey_Statement <- Customers %>% 
+  filter(Name == 'Aubrey Sonderegger') %>% 
+  left_join(Cards, by = 'PersonID') %>% 
+  left_join(Transactions, by = 'CardID') %>% 
+  left_join(Retailers, by = 'RetailID') %>% 
+  select(CardID, DateTime, Amount, RetailName = Name.y) %>% 
+  drop_na(DateTime) 
+
+Aubrey_Statement
+
+```
+
+  
+### Exercise 6 {-}
+
+**Challenging!** We often are given data in a table format that is easy for a human to parse, but annoying a program. In the following example we can download such data from the book's GitHub at this [link](https://github.com/BuscagliaR/STA_444_v2/raw/refs/heads/main/data-raw/US_Gov_Budget_1962_2020.xls), which provides US government expenditures from 1962 to 2015. (Data available from [ObamaWhiteHouse](https://obamawhitehouse.archives.gov/omb/budget/Historicals), Table 3.2, downloaded Sept 22, 2019.) Our goal is to end up with a data frame with columns for `Function`, `Subfunction`, `Year`, and `Amount`. *We will ignore the "On-budget" and "Off-budget" distinction.*
+
+**a)** Download the data file, inspect it, and read in the data using the `readxl` package.
+
+```{r}
+download.file("https://github.com/BuscagliaR/STA_444_v2/raw/refs/heads/main/data-raw/US_Gov_Budget_1962_2020.xls", 
+              destfile = "US_Gov_Budget_1962_2020.xls", 
+              mode = "wb")
+
+Budget_raw <- read_excel("US_Gov_Budget_1962_2020.xls", sheet = 1, skip = 2)
+
+head(Budget_raw)
+```
+
+**b)** Rename the `Function or subfunction` column to `Department`.
+```{r}
+Budget_clean <- Budget_raw %>% 
+  rename(Department = 1)
+```
+
+```{r}
+Budget_clean <- Budget_clean %>%
+  mutate(Department = str_remove(Department, "^\\d{3} "),
+         Department = str_remove(Department, ":$"))
+
+```
+
+**c)** Remove any row with Total, Subtotal, On-budget or Off-budget. Also remove the row at the bottom that defines what NA means.
+```{r}
+Budget_clean <- Budget_clean %>% 
+  filter(!str_detect(Department, regex("Total|Subtotal|On-budget|Off-budget", ignore_case = TRUE)),
+         !str_detect(Department, regex("The symbol.*is used", ignore_case = TRUE)),
+         !is.na(Department))
+
+```
+
+
+**d)** Create a new column for `ID_number` and parse the `Department` column for it.
+
+```{r}
+Budget_clean <- Budget_clean %>% 
+  mutate(ID_number = str_extract(Department, "^[0-9]+"),
+         Department = str_remove(Department, "^[0-9]+\\s*-\\s*"))
+```
+
+**e)** If all (or just 2015?) the year values are missing, then the `Department` corresponds to `Function` name. Otherwise `Department` corresponds to the `Subfunction`. Create columns for `Function` and `Subfunction`. *Hint: Directly copy `Department` to `Subfunction`. Then using an `if_else()` statement to copy either `NA` or `Department` to `Function` depending on if the 2015 column is an `NA` (use the function `is.na()`). Once you have `Function` with either the `Function` name or an `NA`, you can use the `tidyr::fill` command to replace the NA values with whatever is on the row above. Check out the help files to see how to use it.*
+```{r}
+Budget_clean <- Budget_clean %>% 
+  mutate(Function = if_else(is.na(`2015`), Department, NA_character_),
+         Subfunction = Department) %>% 
+  fill(Function)
+```
+
+
+**f)** Remove rows that corresponded to the Function name that have no data. *Hint, you can just check if the `2015` column is `NA`.*
+```{r}
+Budget_clean <- Budget_clean %>% 
+  filter(!is.na(`2015`))
+```
+
+
+**g)** Reshape the data into four columns for Function, Subfunction, Year, and Amount.
+```{r}
+Budget_long <- Budget_clean %>% 
+  pivot_longer(cols = matches("^[0-9]{4}$"), # Selecciona las columnas que son años (ej. 1962, 2015, etc.)
+               names_to = "Year", 
+               values_to = "Amount")
+```
+
+
+**h)** Remove rows that have Amount value of `..........`.
+
+```{r}
+Budget_long <- Budget_long %>% 
+  filter(Amount != "..........", !is.na(Amount))
+```
+
+
+**i)** Make sure that Year and Amount are numeric. *Hint: it is OK to get rid of the estimate rows for 2016+*
+
+```{r}
+Budget_long <- Budget_long %>% 
+  mutate(Year = as.numeric(Year),
+         Amount = as.numeric(Amount))
+```
+
+
+**j)** Make a line graph that compares spending for National Defense, Health, Medicare, Income Security, and Social Security for each of the years 2001 through 2015. *Notice you'll have to sum up the sub-functions within each function.*
+
+```{r}
+Budget_long %>% 
+  filter(Year >= 2001, Year <= 2015,
+         Function %in% c("National Defense", "Health", "Medicare", "Income Security", "Social Security")) %>% 
+  group_by(Function, Year) %>% 
+  summarise(Total_Amount = sum(Amount, na.rm = TRUE), .groups = "drop") %>% 
+  ggplot(aes(x = Year, y = Total_Amount, color = Function)) +
+  geom_line(linewidth = 1) +
+  geom_point() +
+  labs(title = "US Government Spending by Function (2001 - 2015)",
+       x = "Year",
+       y = "Amount (Billions)",
+       color = "Function") +
+  theme_bw()
+```
+

@@ -1,0 +1,221 @@
+---
+title: "Chapter12"
+author: "michell"
+date: "2026-10-26"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r, message=FALSE, warning=FALSE}
+library(tidyverse)
+library(lubridate) # handling of date and time objects
+library(mosaicData)
+```
+
+## Exercises  {#Exercises_Dates}
+
+### Exercise 1 {-}
+
+Convert the following to date or date/time objects.
+
+**a)** September 13, 2010.
+
+```{r}
+mdy('September 13, 2010')
+```
+
+**b)** Sept 13, 2010.
+```{r}
+
+mdy('Sept 13, 2010')
+```
+
+
+**c)** Sep 13, 2010.
+```{r}
+mdy('Sep 13, 2010')
+```
+
+
+**d)** S 13, 2010. Comment on the month abbreviation needs.
+
+The month needs at least the first three letters like Sep. With just S lubridate cannot tell which month it is so it returns NA.
+```{r}
+mdy('s 13, 2010')
+```
+
+**e)** 07-Dec-1941.
+```{r}
+dmy('07 Dec, 1941')
+```
+
+
+**f)** 1-5-1998. Comment on why you might be wrong.
+
+It might be wrong because it's not clear if it starts with a month or a day
+```{r}
+mdy('1 5, 1998')
+
+```
+
+
+**g)** 21-5-1998. Comment on why you know you are correct.
+I know I am correct because it's pretty clear 21 is a day, not a month
+```{r}
+dmy('21 5, 1998')
+```
+
+
+**h)** 2020-May-5 10:30 am
+```{r}
+ymd_hm('2020-May-5 10:30 am')
+
+```
+
+
+**i)** 2020-May-5 10:30 am PDT (ex Seattle)
+
+PDT is not a valid time zone name in R so I used US/Pacific which switches between PST and PDT. In May it shows PDT.
+```{r}
+ymd_hm('2020-May-5 10:30 am', tz='US/Pacific')
+```
+
+
+**j)** 2020-May-5 10:30 am AST (ex Puerto Rico)
+
+Same idea here. America/Puerto_Rico is always on AST because Puerto Rico does not use daylight savings time.
+```{r}
+ymd_hm('2020-May-5 10:30 am', tz='America/Puerto_Rico')
+
+```
+
+
+### Exercise 2 {-}
+
+Using your date of birth (ex Sep 7, 1998) and today's date calculate the following _Write your code in a manner that the code will work on any date after you were born._:
+
+
+**a)** Calculate the date of your 64th birthday.
+```{r}
+dob <- ymd('2000-10-29')
+
+dob + years(64)
+```
+
+
+**b)** Calculate your current age (in years). _Hint: Check your age is calculated correctly if your birthday was yesterday and if it were tomorrow!_
+
+I made a small function that builds an interval from the birth date to a given date and then takes the years from the period. By default it uses today's date.
+```{r}
+age_years <- function(dob, on = today()) {
+  year(as.period(interval(dob, on), unit = 'years'))
+}
+
+age <- age_years(dob)
+age
+```
+
+To check it I tried a date one day before my birthday and one day after.
+```{r}
+age_years(dob, ymd('2026-10-28'))  # birthday is tomorrow
+age_years(dob, ymd('2026-10-29'))  # birthday is today
+age_years(dob, ymd('2026-10-30'))  # birthday was yesterday
+```
+
+The age goes up exactly on the birthday so the function works in both cases.
+
+
+**c)** Using your result in part (b), calculate the date of your next birthday.
+```{r}
+next_birthday <- dob + years(age + 1)
+next_birthday
+```
+
+
+**d)** The number of _days_ until your next birthday.
+```{r}
+as.period(interval(today(), next_birthday), unit = 'days')
+```
+
+
+**f)** The number of _months_ and _days_ until your next birthday.
+```{r}
+as.period(interval(today(), next_birthday), unit = 'months')
+```
+
+### Exercise 3 {-}
+
+Suppose you have arranged for a phone call to be at 3 pm on May 8, 2025 at Arizona time. However, the recipient will be in Auckland, NZ. What time will it be there? 
+
+I created the call time in Arizona time and then used with_tz() to see the same moment in the Auckland time zone.
+```{r}
+call <- ymd_hm('2025-05-08 15:00', tz = 'US/Arizona')
+with_tz(call, tz = 'Pacific/Auckland')
+```
+
+It will be 10:00 AM on May 9 in Auckland.
+
+
+### Exercise 4 {-}
+
+From this book's [GitHub](https://github.com/BuscagliaR/STA_444_v2/) directory, navigate to the `data-raw` directory and then download the `Pulliam_Airport_Weather_Station.csv` data file. (*There are several weather station files. Make sure you get the correct one!*)  There is a `DATE` column (is it of type `date` when you import the data?) as well as the Maximum and Minimum temperature. For the last 5 years of data included in the file, plot the time series of daily maximum temperature with date on the x-axis. Write your code so that it will work if I update the date set. *Hint: Find the maximum date in the data set and then subtract 5 years. Will there be a difference if you use `dyears(5)` vs `years(5)`? Which seems more appropriate here?*
+```{r, message=FALSE, warning=FALSE}
+weather <- read_csv('data-raw/Pulliam_Airport_Weather_Station.csv')
+
+class(weather$DATE)
+
+weather <- weather %>% mutate(DATE = ymd(DATE))
+
+last_date <- max(weather$DATE, na.rm = TRUE)
+
+weather %>%
+  filter(DATE >= last_date - years(5)) %>%
+  ggplot(aes(x = DATE, y = TMAX)) +
+  geom_line() +
+  labs(x = 'Date', y = 'Daily maximum temperature')
+```
+When I imported the data the DATE column was already of type Date so the conversion with ymd() was not really needed but it does not hurt. The code finds the latest date in the file and keeps only the rows from the 5 years before it so it still works if the data set is updated. There is a small difference between the two options. years(5) moves exactly five calendar years while dyears(5) adds a fixed number of seconds that assumes every year has 365.25 days. I think years(5) is more appropriate here because we want five calendar years and not an exact amount of seconds.
+
+
+
+### Exercise 5 {-}
+
+It turns out there is some interesting periodicity regarding the number of births on particular days of the year.
+
+**a)** Using the `mosaicData` package, load the data set `Births78` which records the number of children born on each day in the United States in 1978. Because this problem is intended to show how to calculate the information using the `date`, remove all the columns *except* `date` and `births`.
+```{r}
+data(Births78)
+
+births <- Births78 %>% select(date, births)
+
+head(births)
+```
+
+
+**b)** Graph the number of `births` vs the `date` with date on the x-axis. What stands out to you? Why do you think we have this trend?
+
+```{r}
+ggplot(births, aes(x = date, y = births)) +
+  geom_point()
+```
+What stands out is that the points form two separate bands with one higher and one lower. The number of births is also a bit higher from July to October than in the first months of the year. I think the two bands come from weekdays and weekends because fewer babies are born on weekends since many births are scheduled inductions or c-sections that happen on weekdays.
+
+**c)** To test your assumption, we need to figure out the what day of the week each observation is. Use `dplyr::mutate` to add a new column named `dow` that is the day of the week (Monday, Tuesday, etc). This calculation will involve some function in the `lubridate` package and the `date` column.
+```{r}
+births <- births %>%
+  mutate(dow = wday(date, label = TRUE, abbr = FALSE))
+
+head(births)
+```
+
+
+**d)** Plot the data with the point color being determined by the day of the week variable.
+```{r}
+ggplot(births, aes(x = date, y = births, color = dow)) +
+  geom_point()
+```
+
+The lower band is made of Saturdays and Sundays and the upper band is the weekdays so the assumption was right.
